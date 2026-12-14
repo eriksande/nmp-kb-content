@@ -97,7 +97,31 @@ export function plainText(html) {
   $('#x').find('p, li, h1, h2, h3, h4, h5, h6, div, td, th, br, tr').each((_, el) => { $(el).append(' '); });
   return clean($('#x').text());
 }
-function cleanBody($, body, articleMap) {
+// Every link that points at the source help site is turned into a link inside the NMP KB (Rick, 2026-12-14):
+// same-page "#section" links stay on the page; articles -> /article/<id>; categories/folders -> /category/<id>;
+// source links that are dead or unpublished -> a KB search for their topic, or plain text when there is no topic.
+export function rewriteLink(href, articleMap, folderCats) {
+  href = (href || '').trim();
+  if (!href) return null;
+  if (href.startsWith('#')) return { href };
+  if (/^\/(article|category|search)(\/|\?|$)/.test(href) || href === '/') return { href };   // already a KB link
+  let u; try { u = new URL(href, BASE + '/support/solutions/'); } catch { return { href, external: true }; }
+  if (!/(^|\.)help\.leadconnectorhq\.com$/.test(u.host)) return { href: u.href, external: !/^mailto:|^tel:/.test(u.href) };
+  const p = u.pathname.replace(/^\/[a-z]{2}(-[a-z]{2})?\//i, '/');           // drop a language prefix like /en/
+  const hash = u.hash || '';
+  if (/^\/support\/solutions\/?$/.test(p)) return hash ? { href: hash } : { href: '/' };   // source wrote "#x" relative to /support/solutions/
+  let m;
+  if ((m = p.match(/\/support\/solutions\/articles\/(\d+)(?:-([^/]*))?/))) {
+    if (articleMap.has(m[1])) return { href: `/article/${m[1]}${hash}` };
+    const words = (m[2] || '').replace(/-/g, ' ').trim();
+    return words ? { href: `/search?q=${encodeURIComponent(words)}` } : null;
+  }
+  if ((m = p.match(/\/support\/solutions\/folders\/(\d+)/))) return folderCats.has(m[1]) ? { href: `/category/${folderCats.get(m[1])}` } : { href: '/' };
+  if ((m = p.match(/\/support\/solutions\/(\d+)/))) return { href: folderCats.has('cat:' + m[1]) ? `/category/${m[1]}` : '/' };
+  return null;                                                             // anything else on the source site (placeholders, portal pages)
+}
+
+function cleanBody($, body, articleMap, folderCats) {
   body.find('script, style, noscript').remove();
   body.find('*').each((_, el) => {
     for (const name of Object.keys(el.attribs || {})) {
@@ -105,22 +129,21 @@ function cleanBody($, body, articleMap) {
     }
   });
   body.find('a[href]').each((_, a) => {
-    const href = $(a).attr('href');
-    let abs; try { abs = new URL(href, BASE + '/support/solutions/').href; } catch { return; }
-    const m = abs.match(/help\.leadconnectorhq\.com\/(?:[a-z-]+\/)?support\/solutions\/articles\/(\d+)/);
-    if (m && articleMap.has(m[1])) $(a).attr('href', `/article/${m[1]}`).removeAttr('target');   // stays inside the NMP KB
-    else $(a).attr('href', abs).attr('target', '_blank').attr('rel', 'noopener');
+    const r = rewriteLink($(a).attr('href'), articleMap, folderCats);
+    if (r === null) { $(a).replaceWith($(a).contents()); return; }           // dead source link: keep the words, drop the link
+    $(a).attr('href', r.href);
+    if (r.external) $(a).attr('target', '_blank').attr('rel', 'noopener'); else $(a).removeAttr('target').removeAttr('rel');
   });
   body.find('img[src]').each((_, i) => { try { $(i).attr('src', new URL($(i).attr('src'), BASE).href); } catch {} $(i).attr('loading', 'lazy'); });
   body.find('iframe[src]').each((_, f) => { try { $(f).attr('src', new URL($(f).attr('src'), BASE).href); } catch {} });
   return body;
 }
-async function fetchArticle(meta, articleMap) {
+async function fetchArticle(meta, articleMap, folderCats) {
   const $ = await get(`/support/solutions/articles/${meta.slug}`);
   if (!$) return null;
   const body = $('#article-body').first();
   const headings = []; body.find('h2, h3').each((_, h) => { const t = clean($(h).text()); if (t && headings.length < 40) headings.push({ level: +h.tagName[1], text: t }); });
-  cleanBody($, body, articleMap);
+  cleanBody($, body, articleMap, folderCats);
   const modText = clean(($('body').text().match(/Modified on:[^\n]*?(AM|PM)/) || [''])[0]).replace(/^Modified on:\s*/, '');
   return {
     // the heading also holds the source's "Print" button: take only its own text
@@ -149,6 +172,8 @@ async function main() {
     });
     walk(f.items, [f.name]);
   }
+  const folderCats = new Map();
+  for (const c of categories) { folderCats.set('cat:' + c.id, c.id); const mark = (id, items) => { folderCats.set(id, c.id); items.forEach(x => x.type === 'folder' && mark(x.id, x.items)); }; c.folders.forEach(f => mark(f.id, f.items)); }
   if (all.length < 500) throw new Error(`only ${all.length} articles found; the source layout may have changed, so nothing was written`);
 
   const toFetch = all.filter(a => FULL || !prevDates.has(a.id) || prevDates.get(a.id) !== a.date || !existsSync(path.join(ART, `${a.id}.json`)));
@@ -158,7 +183,7 @@ async function main() {
   const changes = [];
   let done = 0;
   await pool(toFetch, async meta => {
-    const art = await fetchArticle(meta, articleMap);
+    const art = await fetchArticle(meta, articleMap, folderCats);
     if (++done % 50 === 0) console.log(`  ${done}/${toFetch.length}`);
     if (!art) return;
     Object.assign(art, { category: meta.category, categoryId: meta.categoryId, folderId: meta.folderId, path: meta.path });
