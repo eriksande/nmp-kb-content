@@ -1,0 +1,8 @@
+{
+  "name": "nmp-kb-content",
+  "private": true,
+  "type": "module",
+  "description": "Content for kb.networkmarketerpro.com, mirrored weekly from the LeadConnector Help Center",
+  "scripts": { "sync": "node scripts/sync.mjs", "sync:full": "node scripts/sync.mjs --full" },
+  "dependencies": { "cheerio": "^1.0.0" }
+}
