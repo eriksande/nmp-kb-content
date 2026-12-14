@@ -91,6 +91,12 @@ async function crawl() {
 }
 
 // ---- 2. one article ----
+// plain text with a space between blocks (for search snippets)
+export function plainText(html) {
+  const $ = cheerio.load(`<div id="x">${html}</div>`);
+  $('#x').find('p, li, h1, h2, h3, h4, h5, h6, div, td, th, br, tr').each((_, el) => { $(el).append(' '); });
+  return clean($('#x').text());
+}
 function cleanBody($, body, articleMap) {
   body.find('script, style, noscript').remove();
   body.find('*').each((_, el) => {
@@ -120,7 +126,7 @@ async function fetchArticle(meta, articleMap) {
     // the heading also holds the source's "Print" button: take only its own text
     id: meta.id, slug: meta.slug, title: clean($('h2.heading').first().clone().children().remove().end().text()).replace(/\s*Print$/, '') || meta.title,
     modified: parseDate(modText) || meta.date, modifiedText: modText,
-    html: body.html()?.trim() || '', text: clean(body.text()).slice(0, 1200), headings,
+    html: body.html()?.trim() || '', text: plainText(body.html() || '').slice(0, 1200), headings,
     source: `${BASE}/support/solutions/articles/${meta.slug}`,
   };
 }
@@ -195,4 +201,4 @@ async function main() {
   await writeFile(path.join(ROOT, 'last-sync.txt'), `${now}\n${summary}\n${changes.map(c => `${c.type}\t${c.id}\t${c.title}`).join('\n')}\n`);
   console.log('Done:', summary);
 }
-main().catch(e => { console.error('SYNC FAILED:', e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) main().catch(e => { console.error('SYNC FAILED:', e.message); process.exit(1); });
