@@ -1,3 +1,24 @@
-2026-12-14T19:44:57.434Z
-0 new, 0 edited, 0 removed (1189 articles in 40 categories)
-
+2026-12-21T11:42:36.904Z
+10 new, 12 edited, 0 removed (1199 articles in 40 categories)
+edited	155000009664	Set Up and Configure Help desk
+edited	155000009662	Introduction to Help desk
+edited	155000009666	Create Tickets and Connect Email Integrations
+edited	155000009667	Configure SLAs and Business Hours
+edited	155000009669	Automate Help desk with Workflows
+edited	155000009674	Work with the Ticket Details Page
+edited	155000009676	Use AI in Help desk
+edited	155000009274	Multi-line dialer
+edited	155000007067	LC Email: Email Service Provider Block Detected - Immediate Action Required to Restore Email Sending
+edited	155000009503	Workflows API – Create, Publish and Monitor Workflows by API
+edited	155000009504	Workflows in the LeadConnector MCP Server
+edited	155000007815	Using Ask AI Artifacts and Mermaid Diagrams
+new	155000009988	How to Set Staff Permissions for Restaurants
+new	155000010001	Restaurant Reservations: Manage Bookings, Tables, and Guests
+new	155000010007	Reputation Management - Video Testimonials
+new	155000009987	A2P Brand Trust Score and SMS Throughput
+new	155000009998	Set Up Branded Calling: Register Your Brand and Numbers
+new	155000010002	Multiple WhatsApp Business Accounts (WABA)
+new	155000009994	Mobile App Experience
+new	155000009999	How to Enable and Manage Workflow Maps Access
+new	155000009991	How to Use the Company Field in Contacts
+new	155000010006	Ask AI Assistant: Overview, Capabilities, and How to Use It
